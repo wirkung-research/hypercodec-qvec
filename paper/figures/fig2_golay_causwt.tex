@@ -1,0 +1,36 @@
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \hd{4.83}{The Golay route}
+  \draw[main] (0,4.51) -- (14.62,4.51);
+  \tikzset{unit/.style={draw=bluep,line width=.6pt,fill=bluep!4,
+                         align=center,inner sep=5pt,minimum height=.76cm},
+           hint/.style={font=\small,text=muted,anchor=west}}
+  \node[unit,minimum width=2.65cm] (proj) at (1.39,3.14)
+    {24 projected signs\\[-1pt]$r=(h,\ell)$};
+  \node[unit,minimum width=3.72cm] (hard) at (5.70,3.82)
+    {Hard route\\[-1pt]$s=\ell\oplus hB$};
+  \node[unit,minimum width=3.72cm] (list) at (5.70,2.44)
+    {SoftList64\\[-1pt]six nibble lookups per score};
+  \node[unit,minimum width=2.33cm] (csr) at (9.85,3.14)
+    {CSR ranges\\[-1pt]$[p_b,p_{b+1})$};
+  \node[unit,minimum width=2.60cm] (out) at (13.19,3.14)
+    {Gates and top $k$\\[-1pt]$\Delta_{\mathrm{Q8}}$};
+  \draw[main,arr] (proj.east) -- ++(.37,0) |- (hard.west);
+  \draw[main,arr] (proj.east) -- ++(.37,0) |- (list.west);
+  \draw[main] (hard.east) -- ++(.46,0) |- (8.30,3.14);
+  \draw[main] (list.east) -- ++(.46,0) |- (8.30,3.14);
+  \draw[main,arr] (8.30,3.14) -- (csr.west);
+  \draw[pulse,arr] (csr.east) -- (out.west);
+  \draw[silv,line width=.45pt] (0,1.67) -- (14.62,1.67);
+  \node[hint] at (0,1.26) {Projected topic};
+  \node[hint] at (5.00,1.26) {Full topic gate};
+  \node[hint] at (10.02,1.26) {Full trit gate};
+  \node[anchor=west] at (0,.79) {$6\times16$ signed scores};
+  \node[anchor=west] at (5.00,.79) {$64\times16$ signed scores};
+  \node[anchor=west] at (10.02,.79) {$51\times256$ group sums};
+  \node[anchor=west,text=bluep] at (0,.31) {384 B};
+  \node[anchor=west,text=bluep] at (5.00,.31) {4,096 B};
+  \node[anchor=west,text=bluep] at (10.02,.31) {52,224 B and one tail trit};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,1074 @@
+\documentclass[10pt,reqno]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amssymb,mathtools}
+\usepackage{microtype}
+\usepackage[textwidth=6.02in,textheight=8.50in,centering]{geometry}
+\usepackage{booktabs,array,xcolor}
+\usepackage{graphicx}
+\usepackage[section]{placeins}
+\graphicspath{{figures/}}
+\definecolor{inkblue}{HTML}{174F83}
+\usepackage[colorlinks=true,linkcolor=inkblue,citecolor=inkblue,urlcolor=inkblue,
+  bookmarksnumbered=true]{hyperref}
+\hypersetup{pdftitle={Hypercodec-QVec: Zero-Multiplier Golay Routing, Abelian Walsh-Kerr Memory, and Prefix-Riding State Monorails},
+  pdfauthor={David Tom Foss},pdfsubject={Integer routing, associative memory, and bounded state replay}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newcommand{\id}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\ferr}{\texttt{for{}get\_err=0}}
+\newcommand{\F}{\mathbb F_2}
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\trans}{^{\mathsf T}}
+\newcommand{\wt}{\operatorname{wt}}
+\newcommand{\fl}{\operatorname{fl}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\round}{\operatorname{rnd}}
+\newcommand{\obs}{\mathcal O}
+\newcommand{\cat}{\mathbin{\Vert}}
+\newcommand{\HH}{\mathcal H}
+\newcommand{\Q}{\mathrm Q}
+\newcommand{\bytes}{\,\mathrm B}
+\numberwithin{equation}{section}
+\title[Hypercodec-QVec]{Hypercodec-QVec\\Zero-Multiplier Golay Routing, Abelian Walsh-Kerr Memory, and Prefix-Riding State Monorails}
+\author{David Tom Foss}
+\address{Wirkung Inc., \texttt{wirku.ng}}
+\email{david@wirku.ng}
+\date{December 14, 2026}
+\begin{document}
+\begin{abstract}
+A routed atom, a signed memory update, and a frame on a state rail expose
+different kinds of equality. We give an integer construction for each and
+identify the observations that pass between them. The 24-bit Golay router
+corrects all 2,325 error patterns of weight at most three and ranks
+weight-four candidates by signed reliability. A 33,344-byte Walsh memory
+admits exact cancellation and recovers 63 orthogonal associations at the
+precision of the centered value. A state rail records up to six changed
+lanes per delta. Its anchor and suffix recover all 560 state bytes at a
+chosen prefix. In a 1,024-update trace, replay takes 14 counted steps
+against 1,117 from the origin. Explicit maps carry atom values into memory
+and selected memory or atom coordinates into the rail. The proofs specify
+which results depend on arithmetic range, bucket occupancy, or frame
+scheduling.
+\end{abstract}
+\maketitle
+
+\section{Three representations of an update}\label{s:intro}
+
+Consider a weight atom selected by a noisy query. Its address can be
+correct even when its received bits differ from the stored word. If the
+atom is then bound to a memory, two ingestion orders can agree on every
+matrix entry. Recording the two orders on a rail can still give different
+chain digests. These are three distinct tests of reproducibility. Treating
+them as equality of a single undifferentiated state would erase precisely
+the history that the rail records.
+
+Hypercodec-QVec makes all three tests executable. S1 maps projected signs
+to a Golay address and scatters selected atom contributions into a vector
+of token-logit increments. S2 maps a multiset of signed key--value pairs to
+an integer matrix, with a recall operation in the Walsh basis. S3 maps a
+sequence of sparse updates to a state at a specified prefix and a chain
+link for that prefix. The public interface exposes a bank, a fixed-size
+memory, a rail, and three transformation reports \cite[lines
+19--73, 79--99, 105--139, 145--182]{api}.
+
+Figure~\ref{f:obstruction} summarizes the structural comparison relevant
+to \S\,103 developed in Section~\ref{s:obstruction}. The constructions relevant to
+\S\,112(a) occupy Sections~\ref{s:golay}--\ref{s:morph}. Each description
+identifies an input, a concrete layout, an observation, and a means of
+checking it. Table~\ref{t:receipts} gives the individual execution results.
+The source references identify the routines and the exact assertions used
+to interpret those results.
+
+\subsection{Coordinates and equality}
+We write $\F$ for binary scalars, $\oplus$ for exclusive-or and $\wt$ for
+Hamming weight. A Q12 sample is represented by an integer $x$ with real
+value $2^{-12}x$. Products of two such integers represent Q40.24 entries
+with unit $2^{-24}$. An atom's Q8 logit increments have unit $2^{-8}$.
+All displayed byte sizes use eight-bit bytes. Word halves are named by
+significance. Byte sequences used for hashing and serialization follow the
+verified \id{x86_64 Linux} ABI.
+
+For a fixed bank $B_0$, query $q$, memory $U$, rail $L$, and frame index
+$t$, the native observations used below are
+\begin{align}
+ \obs_1(B_0,q)&=(s,b_0,\mathcal L,\Delta_{\Q8}),\label{eq:o1}\\
+ \obs_2(U)&=(M,E,n,D_U,\;x\mapsto R_M(x)),\label{eq:o2}\\
+ \obs_3(L,t)&=(X_t,h_t).\label{eq:o3}
+\end{align}
+Here $s$ is the received syndrome, $b_0$ the LUT decision, $\mathcal L$ the
+selected bucket list, and $\Delta_{\Q8}$ the 4,096-component output.
+The singleton hard route has $\mathcal L=(b_0)$. These quantities are
+available across the decoding and execution routines. The statistics
+structure returns $b_0$ and counts, while the list routine returns bucket
+identifiers. The memory observation contains the matrix, mode energies,
+net count, content digest and recall function. The rail observation pairs
+the complete state, including its state digest, with the distinct chain
+link in frame $t$. Equality of observations means componentwise equality
+on the stated coordinates. Comparing recorded bytes gives an additional
+check wherever the layout fixes their representation.
+
+\section{Three structural obstructions}\label{s:obstruction}
+
+\subsection{Rounded accumulation and state-dependent learning}
+In IEEE-754 binary64 with rounding to nearest and ties to even, let
+$A=2^{55}$. Both $A+1$ and $-A+1$ round to the adjacent power of two in
+magnitude. With $x\boxplus y=\fl(x+y)$,
+\begin{equation}
+ (A\boxplus(-A))\boxplus1=1,\qquad
+ A\boxplus((-A)\boxplus1)=0.                       \label{eq:fp}
+\end{equation}
+Thus even an accumulator of fixed contributions has no general
+ingest-order invariant. Starting at 1, adding $A$ and then subtracting
+$A$ also leaves zero. The first addition maps two possible starting
+values, 0 and 1, to the same stored word. No inverse on that word can
+recover both starting values. Extra state, such as a retained history,
+changes the question.
+
+Gradient updates introduce a second obstruction before rounding enters.
+A half-step for the scalar loss $(x-u)^2/2$ gives $T_u(x)=(x+u)/2$.
+Starting at zero, $T_vT_u(0)=u/4+v/2$ and $T_uT_v(0)=v/4+u/2$.
+Each subsequent step halves the influence of the earlier value.
+This supplies a mechanism for catastrophic for{}getting and an exact
+counterexample to a universal order guarantee. In S2 the contribution
+of a retained record is fixed at binding time. Subtracting the same
+integer outer product restores the memory that omits that record.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{fig1_obstruction}
+\caption{Three failures of direct representations and the observations
+that expose them. An evaluation counts a candidate atom, and a replay
+step counts an anchor copy or a visited frame on the forward path.}
+\label{f:obstruction}
+\end{figure}
+
+\subsection{Dense projection and record traffic}
+A pass over $N$ contiguous \id{CauswtV8Atom} records spans $160N$ bytes.
+Evaluating each record requires $\Theta(N)$ candidate visits even if
+every dot product has fixed dimension. A multiply--accumulate
+implementation also places integer products on the inner projection
+path. On a processor this creates multiplier dependencies. On a circuit
+with parallel products it requires multiplier area or a schedule that
+shares multipliers over time. The receipts below count instructions and
+atom visits. They supply no silicon-area measurement.
+
+The Golay directory has 4,096 addresses regardless of $N$. A hard query
+opens one range. A soft query ranks occupied addresses and opens up to
+64 ranges. Signed lookup sums replace products in the binary and ternary
+dot-product loops. The work within an opened range still scales with its
+occupancy. Section~\ref{s:golay} expresses both costs separately.
+
+\subsection{Snapshots and historical replay}
+Saving a fresh 560-byte state after each of $N$ updates writes $560N$
+bytes before any framing. Replaying all frames through index $t$ reads
+$t+1$ entries. The reference trace has 1,024 delta steps and 1,121
+entries after adding tracks and anchors. Its selected target is entry
+1,116. A reader starting from the previous anchor copies one state and
+visits 13 subsequent entries. The chain still covers the entire prefix.
+Verification of that chain and point replay have different cost functions
+\cite[lines 178--218, 228--272]{rail}.
+
+\section{S1. Golay routing and atom evaluation}\label{s:golay}
+
+\subsection{From bytes to a directory}
+The species \id{CAUSWT8_Golay24} stores two descriptions of an atom.
+A compact descriptor holds its domain, active-view mask, hash, 24-bit
+codeword in a 32-bit field, scales, sharpness and flags. The executable
+record carries the packed projections and vocabulary payload.
+Table~\ref{t:bank} gives the ABI sizes. The bank builds a compressed
+sparse row (CSR) directory by counting atoms in each bucket, prefix
+summing the counts, and filling an array of atom indices. The two
+successive offsets $p_b,p_{b+1}$ delimit bucket $b$ even when it is
+empty \cite[lines 396--447]{golay}.
+
+\begin{table}[htbp]
+\caption{S1 records. The on-disk segment includes the first four record
+types. The directory is built from the atom projections.}\label{t:bank}
+\centering\small
+\begin{tabular}{@{}lr l@{}}
+\toprule
+C type & Bytes & Role\\
+\midrule
+\id{Causwt24Desc}    & 24 & Per-atom routing descriptor\\
+\id{Caseg2Header}    & 64 & Cache-line-aligned outer header\\
+\id{CauswtV8Header}  & 32 & Inner header, vocabulary and gate parameters\\
+\id{CauswtV8Atom}    &160 & Scales, trits, topic bits, 16 token/value pairs\\
+\id{Golay24IdxHeader} &40 & Directory identity, counts, 24 projection indices\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The CASEG2 byte string is an outer header followed by an inner header,
+the descriptor array, then the atom array. Its length is
+\begin{equation}
+ 64+32+24N+160N=96+184N.                            \label{eq:caseg}
+\end{equation}
+At $N=1{,}024$ the result is 188,512 B. The outer verifier checks the
+magic, header length, total length, body CRC-32 and body SHA-256. A
+one-bit change in the serialized body yields \id{seg_tamper_rej=1}
+\cite[lines 450--497]{golay}\cite[lines 135--146]{suite}.
+
+\subsection{A finite distance certificate}
+Identify a 12-bit message with a row vector $m$ in least-significant-bit
+order. The systematic codeword is $c(m)=(m,mB)$, with $m$ in the high
+half. In row order from bit zero, the canonical masks in \id{HC_GOLAY_B12} are
+\[
+\begin{array}{rrrrrr}
+\mathtt{FFE}&\mathtt{477}&\mathtt{A3B}&\mathtt{D1D}&\mathtt{68F}&\mathtt{B47}\\
+\mathtt{DA3}&\mathtt{ED1}&\mathtt{769}&\mathtt{3B5}&\mathtt{1DB}&\mathtt{8ED}.
+\end{array}
+\]
+They fix both the code and the on-wire choice of coordinates
+\cite[lines 12--32]{golay}.
+
+\begin{lemma}\label{l:distance}
+The specified matrix satisfies $B=B\trans$ and $B^2=I_{12}$ over $\F$.
+The code generated by $[I\mid B]$ is a self-dual $[24,12,8]$ code.
+\end{lemma}
+\begin{proof}
+Reading the $j$th bit of row $i$ gives the $i$th bit of row $j$ in
+the displayed masks. Their weights are 11 in row zero and 7 in the
+other eleven rows. Each of the 66 distinct row pairs has XOR weight 6.
+The overlap of two distinct rows therefore has size $(11+7-6)/2=6$
+or $(7+7-6)/2=4$. Thus $BB\trans=I$ over $\F$. The identity half gives
+rank 12. The generators are pairwise orthogonal and span half of the
+24-dimensional space, so the code equals its dual.
+
+Generator weights are 12 or 8. Orthogonality makes every overlap even,
+so the identity $\wt(x\oplus y)=\wt(x)+\wt(y)-2|\mathrm{supp}(x)
+\cap\mathrm{supp}(y)|$ gives divisibility by four throughout the span.
+For a word of weight four, one of its halves would have weight at most
+two. Either half determines the other by $B$. Weight zero gives zero,
+weight one gives a row of weight at least seven, and weight two gives a
+row difference of weight six. This excludes weight four. A generator
+with a weight-seven parity row attains eight.
+\end{proof}
+
+An independent way to check the masks is to set $p_0=0$ and
+$p_m=p_{m\mathbin{\&}(m-1)}\oplus B_{\nu_2(m)}$ for $1\le m<4{,}096$,
+where $\nu_2(m)$ is the position of its least set bit. Counting
+$\wt(m)+\wt(p_m)$ gives the polynomial
+$1+759z^8+2{,}576z^{12}+759z^{16}+z^{24}$. This recurrence also fixes
+the bit convention needed to reproduce the certificate.
+
+\subsection{Two decoders with the same radius}
+For a received word $r=(h,\ell)$ set $s=\ell\oplus hB$. A codeword has
+syndrome zero. An error $(u,v)$ has syndrome $s=v\oplus uB$ and
+$sB=u\oplus vB$. Multiplication by $B$ in this notation means selection
+and XOR of its rows. In C, bit $i$ selects the row with the unsigned mask
+$0-((h\gg i)\mathbin{\&}1)$. The 0-MUL population count
+\id{hc_popcnt32_0mul} uses parallel fields within a register (SWAR).
+It counts within two-bit, four-bit, and byte fields, then folds the
+byte totals by shifts of eight and sixteen. The final six bits suffice
+for a 32-bit word \cite[lines 163--171]{abi}.
+
+\begin{theorem}\label{th:correct}
+For every message and every error of weight at most three, the hard and
+syndrome-table decoders return the original message. The hard correction
+recovers the exact received error mask and reports its weight through
+the corrected word and weight outputs.
+\end{theorem}
+\begin{proof}
+If $u=0$, the hard decoder tests $\wt(s)\le3$. If $u=e_i$, it tests
+$\wt(s\oplus B_i)\le2$. The corresponding tests on $sB$ cover $v=0$
+and $v=e_i$. Every split of at most three errors across two halves has
+one of these forms. Any successful test constructs a mask of the right
+syndrome and weight at most three. Two such masks would differ by a
+codeword of weight at most six, which Lemma~\ref{l:distance} excludes.
+The table builder inserts the same masks at their syndromes. Their
+addresses are distinct by the same argument. Looking up the syndrome,
+removing the stored mask and taking the high half gives $m$.
+\end{proof}
+
+The mask count is
+\begin{equation}
+ \sum_{j=0}^3\binom{24}{j}=1+24+276+2{,}024=2{,}325. \label{eq:masks}
+\end{equation}
+The exhaustive hard check uses message \id{0xA5A} and the exhaustive
+LUT check uses \id{0x5C3}. Translation by any codeword preserves the
+syndrome, which lifts the mask argument to all 4,096 messages. The two
+entry points are \id{hc_golay24_decode_hard_0mul} and
+\id{hc_golay24_decode_lut_0mul} \cite[lines 34--181]{golay}.
+
+\subsection{The fourth error and the soft metric}
+There are $4{,}096-2{,}325=1{,}771$ unfilled syndrome slots. Fix one coordinate
+$i$. The $\binom{23}{3}=1{,}771$ weight-four masks containing $i$ have
+distinct syndromes because two such masks differ in at most six places. None
+shares a syndrome with a lighter mask, by distance eight. Consequently
+each unfilled slot has one weight-four leader through $i$. Running over
+all $i$ shows that its six weight-four leaders partition the coordinates.
+The LUT resolves a tie by flipping bit zero and decoding the resulting
+weight-three syndrome. The hard routine signals an uncorrectable word.
+Enumerating all $\binom{24}{4}=10{,}626$ masks on message \id{0x5C3}
+confirms both decisions. In each case the LUT correction has weight
+four and contains bit zero. The six possible corrections make the
+reliability of the received coordinates informative on this shell.
+
+Let $\pi$ denote the 24 stored indices, $u_k$ the topic coefficient at
+$\pi_k$, and $\epsilon_k(c)=2c_k-1$. The Conway--Sloane SoftList64
+routine scores a bucket by
+\begin{equation}
+ S(b)=\sum_{k=0}^{23}\epsilon_k(c(b))u_k
+     =\sum_{j=0}^{5} T_j[\operatorname{nib}_j(c(b))]. \label{eq:soft}
+\end{equation}
+Each $T_j$ holds 16 signed sums of four coefficients. Its six rows of
+32-bit entries occupy 384 B, an L1D-sized working set. The implementation
+walks the fixed directory, skips unoccupied buckets when given an
+occupancy mask, sorts the retained scores, and secures a place for the LUT
+decision if that bucket is eligible. A full list then gives up its last
+slot \cite[lines 184--276]{golay}.
+
+\begin{proposition}\label{p:soft}
+Suppose four signs of an occupied transmitted word are reversed with
+magnitude at most $\alpha$, and all intact signs have magnitude at least
+$\beta>\alpha$. The transmitted word has strictly greatest soft score.
+It survives the implemented list policy at requested length at least two
+when the coefficients and intermediate score sums fit signed 32-bit words.
+\end{proposition}
+\begin{proof}
+For any competitor let $D$ be its disagreement set with the transmitted
+word and $F$ the four flipped positions. The score advantage is twice
+the intact magnitude on $D\setminus F$ minus twice the flipped magnitude
+on $D\cap F$. Since $|D|\ge8$, the advantage is at least
+$2(4\beta-4\alpha)>0$. The best-scoring word ranks first. Reserving the
+last slot for the LUT decision preserves first place at list length two
+or greater, and a shorter occupied list has a free slot.
+\end{proof}
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{fig2_golay_causwt}
+\caption{Two routes into the same CSR directory. Soft scoring uses 24
+coordinates. Candidate evaluation uses both full 256-coordinate views.
+Each table footprint counts 32-bit entries.}\label{f:golay}
+\end{figure}
+
+\subsection{From an address to a logit increment}
+Figure~\ref{f:golay} follows a query through its topic and feature gates.
+The routine \id{hc_causwt8_exec_routed} first transforms both 256-coordinate
+inputs and shifts each result right by four. A topic word packs 256 signs in 32 bytes.
+The Four-Russians topic table has $64\times16$ entries. For trits
+$g_i\in\{-1,0,1\}$, byte $b$ encodes five digits as
+$\sum_{j=0}^4(g_{5b+j}+1)3^j$. The feature table has $51\times256$
+entries with $3^5=243$ meaningful columns per row. The 52nd byte handles
+coordinate 255 by a sign choice. One lookup per group and an addition
+give the two scalar products. The feature table is populated on the
+first candidate that passes the topic gate
+\cite[lines 279--347, 499--519]{golay}.
+
+Let $U,X$ denote the transformed topic and feature coordinates after
+the four-bit shift, $\epsilon_i$ the atom's topic signs, and $g_i$ its
+trits. With stored Q12 scales $\sigma_u,\sigma_g$, the gate inputs are
+\[
+ u=\Bigl(\sigma_u\sum_{i=0}^{255}\epsilon_i U_i\Bigr)\gg12,\qquad
+ g=\Bigl(\sigma_g\sum_{i=0}^{255}g_i X_i\Bigr)\gg12 .
+\]
+The topic gate passes at $u>1{,}024$, and the feature gate passes at
+$g>\theta$, the bank threshold.
+Writing $e=g-\theta$, the score uses the integer operations
+\[
+ e_2=(e^2\gg10),\qquad u_2=(u^2\gg12),\qquad
+ s_a=\max\{1,\;(((e_2 e)\gg10)\,u_2)\gg12\}.
+\]
+The retained scores are positive and ordered, with a cap of 32 atoms.
+Let $w_a$ be the integer quotient of $s_a$ times the atom's Q8 sharpness
+by their score sum. For each of its 16 in-range token slots with logit
+$l$, execution adds $(w_a l)\gg8$ to that token. Repeated token indices
+therefore accumulate in $\Delta_{\Q8}$. An empty firing set leaves the
+vector zero. Scalar gain, ranking and output arithmetic include integer
+products \cite[lines 499--531, 609--644]{golay}.
+
+With bucket cardinalities $n_b=p_{b+1}-p_b$, the exact candidate count is
+\begin{equation}
+ V(q)=\sum_{b\in\mathcal L(q)} n_b.                  \label{eq:occupancy}
+\end{equation}
+Opening ranges costs $O(1)$ in $N$ for the fixed 12-bit address space.
+Candidate work is $O(1+V(q))$ at these dimensions. In the verifier the
+address $(37a+13)\bmod4{,}096$ is injective on the 1,024 atom indices,
+so the observed hard and soft means are 1 and 16. The 128 hard queries
+test both the expected address and a firing. The 128 weak four-flip
+queries test a firing at list length 16. The separate 48-atom morphism
+explicitly checks membership of the original bucket in the returned list
+\cite[lines 148--175]{suite}\cite[lines 64--79]{morph}.
+
+\subsection{A route traced through to a token}
+If a single atom fires, its score cancels in the normalization,
+giving $w_a$ equal to its
+stored Q8 sharpness. Thus any two queries firing that atom alone
+agree on the entire delta vector, even if the atom's two projection
+scores change. With several fired atoms the denominator contains their
+score sum. A correct address can then coexist with a different token
+increment.
+
+Consider query 1 in the verifier. Its atom index is 7, its bucket is
+272, and its stored word is hexadecimal \id{1101E6}. Table~\ref{t:query}
+follows the same atom through three calls using the bank's own query
+constructor. Removing the three strong flips recovers the clean delta.
+With a fourth weakly reversed sign and the three earlier reversals also
+at quarter strength, the original address ranks first in the soft list.
+Four atoms fire, and the Q8 increment at token 91 moves from 128 to 127
+\cite[lines 62--86, 148--168]{suite}\cite[lines 565--629]{golay}.
+
+\begin{table}[htbp]
+\caption{Query 1. Received words and syndromes are hexadecimal. The LUT
+decision is computed on every path, including the soft route.}
+\label{t:query}\centering\small
+\begin{tabular}{@{}lrrrcrr@{}}
+\toprule
+Signs & Received & Syndrome & LUT bucket & First routed & Fired & $\Delta_{\Q8}[91]$\\
+\midrule
+Clean             & \id{1101E6} & \id{000} & 272 & 272 & 1 & 128\\
+Three flips       & \id{1000E4} & \id{78D} & 272 & 272 & 1 & 128\\
+Four weak flips   & \id{0000E4} & \id{0E4} & 2,048 & 272 & 4 & 127\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{S2. An abelian memory on Walsh coordinates}\label{s:walsh}
+
+\subsection{Integer coordinates and the DC quotient}
+The species \id{WalshKerr64_Q40_24} uses six-bit indices $i,r$ and the
+character matrix $W_{ri}=(-1)^{\langle r,i\rangle}$, where the exponent
+is the parity of the bitwise intersection. Pairing an index with that
+index flipped in a coordinate where $r$ and $s$ differ cancels the
+character sum for $r\ne s$. For $r=s$ all 64 terms equal one. Symmetry
+then gives
+\begin{equation}
+ W\trans=W,\qquad W^2=64I_{64}.                       \label{eq:walsh}
+\end{equation}
+At stage $h=1,2,4,8,16,32$ the fast Walsh--Hadamard transform (FWHT)
+replaces each disjoint pair $(a,b)$ at separation $h$ by $(a+b,a-b)$.
+These are the six tensor factors of the character transform. There are
+32 butterflies per stage, or 192 additions and 192 subtractions for
+the entire vector \cite[lines 123--135]{common}.
+
+Let $C(x)$ clip each input integer to $[-4{,}096,4{,}096]$, let
+$P=I-e_0e_0\trans$, and define $K(x)=PWC(x)$. The C routine first
+clips, performs a 64-bit integer FWHT, assigns \id{w[0] = 0}, and
+returns the coefficients in 32-bit lanes. Each transform coefficient
+is bounded by $64\cdot4{,}096=2^{18}$. No rounding occurs along this
+path. For the all-ones vector $\mathbf1$,
+\begin{equation}
+ \frac{1}{64}WK(x)=C(x)-\frac{\mathbf1\trans C(x)}{64}\mathbf1 .
+                                                               \label{eq:dc}
+\end{equation}
+Thus Walsh-domain DC-centering is lossless on the 63 retained
+coefficients, even when the sample mean is a noninteger. All clipped
+vectors that differ by a constant have identical retained coefficients.
+Conversely, equality of $K$ puts their clipped difference in the span
+of $\mathbf1$, by \eqref{eq:walsh}. This identifies the precise quotient
+on which centering is faithful \cite[lines 33--46]{walsh}.
+
+\subsection{The content represented by a binding}
+For record $(x,y)$ put $k=K(x)$ and $v=K(y)$. The content added by a
+positive bind is
+\begin{equation}
+ A(x,y)=(kv\trans,\ k\odot k,\ 1),                    \label{eq:atom}
+\end{equation}
+where $\odot$ is coordinatewise multiplication. A negative bind adds
+$-A(x,y)$. Write $(M,E,n)$ for the sum of these triples in
+$\Z^{64\times64}\oplus\Z^{64}\oplus\Z$. The routine \id{hc_wk64_unlearn}
+calls \id{hc_wk64_bind} with sign $-1$. The matrix $M$ has
+64 rows and 64 columns, with its zero-frequency row and column zero.
+The matrix and the energy vector use \id{int64_t} Q40.24 cells.
+$E_i$ accumulates signed key energy, independently of the values.
+$n$ is the bind count less the unlearn count. The content digest is
+\begin{equation}
+ D_U=\HH\bigl(\mathrm{bytes}(M)\cat\mathrm{bytes}(E)
+                   \cat\mathrm{bytes}(n)\bigr),        \label{eq:wdigest}
+\end{equation}
+where $\HH$ denotes SHA-256. The byte counts in this preimage are
+32,768, 512 and 8. The state itself adds four eight-byte count/sequence
+fields to the two arrays and includes the 32-byte digest. Thus
+\[
+ \operatorname{sizeof}(\id{WalshKerr64State})
+   =32{,}768+512+32+32=33{,}344\bytes .
+\]
+This $O(1)$ footprint is independent of the number of records. A caller
+that wishes to remove a record supplies its original key and value
+\cite[lines 79--99]{api}\cite[lines 13--30, 48--83]{walsh}.
+
+\begin{definition}\label{d:range}
+A computation is \emph{admissible} if its signed integer intermediates
+and counters are representable, its checked matrix and energy sums lie
+in $[-2^{62},2^{62}]$, and its requested operations succeed. Comparing
+two orders or two merge trees presupposes admissibility of each.
+\end{definition}
+
+The constant \id{HC_WK_INT64_GUARD} is $2^{62}$. The check occurs as
+each new energy or matrix cell is formed. A rejected operation can have
+written earlier cells. Further use of such a state would require a
+separate recovery policy. A simple sufficient range test for a family
+of update orders bounds, coordinate by coordinate, the sum of the
+absolute contributions by $2^{62}$. Since one cell contribution has
+magnitude at most $2^{36}$, every ordering of up to $2^{26}$ signed
+unit records from the zero state meets this cell bound. The coordinate
+test can admit much larger sparse or low-amplitude families.
+
+\begin{theorem}[Order invariance and surgical deletion]\label{th:abelian}
+On admissible computations the map from a signed record multiset to
+$(M,E,n)$ is additive. Reordering the records or merging two disjoint
+submultisets in either order preserves the content, its digest, and its
+recall function. Removing any supplied submultiset gives the content of
+a fresh build on the remaining records.
+\end{theorem}
+\begin{proof}
+For one bind the loop writes $M_{ij}+\sigma k_iv_j$ and
+$E_i+\sigma k_i^2$, with $\sigma\in\{1,-1\}$. Every value is an exact
+integer at the common scale. Induction gives
+$\sum_a\sigma_a A(x_a,y_a)$ for the content. Associativity and
+commutativity in the ambient integer lattice give both merge
+identities. Adding the negative terms for a submultiset cancels its
+positive terms coordinate by coordinate, including the net count.
+Equation~\eqref{eq:wdigest} hashes identical byte strings, and recall
+reads the same matrix. The chronological sequence counter can increase
+in a bind--unlearn pair even when the content returns to its initial value.
+\end{proof}
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{fig3_walsh_kerr}
+\caption{A character key places its full binding on one matrix row.
+Other character keys address disjoint rows. Exact division in the first
+projection leaves the centered Walsh value for the inverse transform.}
+\label{f:walsh}
+\end{figure}
+
+\subsection{Projection, rounding and the 63-row experiment}
+For integers $a$ and $d>0$, write
+$\round_d(a)=\operatorname{sgn}(a)
+\lfloor(|a|+\lfloor d/2\rfloor)/d\rfloor$.
+This expresses the C signed division rule with half ties away from
+zero. Given $k=K(x)$ and $d=k\trans k$, the nonzero-norm path computes
+\begin{equation}
+ z_0=0,\qquad z_j=\round_d\!\left(\sum_{i=1}^{63}M_{ij}k_i\right),
+ \qquad R_M(x)=\clip_{32}\!\left(\round_{64}(Wz)\right).   \label{eq:recall}
+\end{equation}
+The final rounding is componentwise, and $\clip_{32}$ saturates to the
+signed 32-bit range. At $d=0$ the routine returns 64 zeros. The norm
+and numerators use \id{__int128} in \id{hc_wk64_recall}. For example,
+the guard and coefficient bounds give
+$|\sum_i M_{ij}k_i|\le63\cdot2^{62}\cdot2^{18}<2^{86}$, leaving room
+for the rounding offset. The stored quotient and the inverse-transform
+intermediates are subject to Definition~\ref{d:range}
+\cite[lines 106--141]{walsh}.
+
+\begin{theorem}[Orthogonal recall]\label{th:recall}
+Bind one value $y_j$ to each of a collection of keys whose nonzero
+centered Walsh vectors $k_j$ are pairwise orthogonal. Querying the
+$j$th key returns the rounded centered reference
+$\round_{64}(WK(y_j))$. The 63 distinct nonconstant Walsh characters
+form such a collection.
+\end{theorem}
+\begin{proof}
+The content matrix is $\sum_\ell k_\ell K(y_\ell)\trans$. Multiplication
+on the left by $k_j\trans$ cancels every cross term. The remaining
+numerator equals $(k_j\trans k_j)K(y_j)\trans$, so the first division
+in \eqref{eq:recall} is exact. The inverse transform and final rounding
+give the reference. For character $r\ne0$, key samples
+$x_i=4{,}096\,W_{ri}$ yield $k=2^{18}e_r$ by \eqref{eq:walsh}.
+All 63 such keys are orthogonal. The centered reference lies within
+the signed 32-bit output range by \eqref{eq:dc}.
+\end{proof}
+
+Figure~\ref{f:walsh} shows the row addressed by a character key.
+The verifier cycles 256 keys through the 63 rows for its order and
+deletion comparisons. It compares forward, reverse, and two half-bank
+merge orders, then removes records 0 through 31 and compares with a
+fresh build starting at 32. The orthogonal recall experiment starts a
+separate memory and binds the first 63 pairs once. Repeating a key
+accumulates values in the same row, so exact recall of the individual
+values is a different experiment. The order counter counts differing
+matrix byte positions across the four builds and adds one for any
+failure of the forward/merged or merged/merged digest comparisons.
+The deletion counter likewise compares matrix bytes and the content
+digest. The recall counter is the maximum absolute Q12 deviation from
+the centered reference
+\cite[lines 178--267]{suite}.
+
+\section{S3. Prefix-riding state monorails}\label{s:rail}
+
+\subsection{Two clocks and three frame kinds}
+The species \id{MRAILv4_PRSM01} has a physical frame index $t$ and a
+logical delta count $s$. Its state $X$ contains 64 signed 64-bit lanes,
+an eight-byte step, a four-byte domain, four-byte flags and a state
+digest. Hashing the first $512+8+4+4=528$ bytes supplies the final 32.
+A track can change the chain at fixed $s$ without changing $X$.
+Table~\ref{t:rail} records the layout \cite[lines 114--161]{abi}
+\cite[lines 105--121]{api}.
+
+\begin{table}[htbp]
+\caption{State-rail and container layouts on the verification ABI.}
+\label{t:rail}\centering\small
+\begin{tabular}{@{}lr l@{}}
+\toprule
+C type & Bytes & Selected fields\\
+\midrule
+\id{MrailV4Header} &64& Stride, counts, latest anchor slot, chain head\\
+\id{MrailV4Entry} &128& 96-byte body, 32-byte link at offset 96\\
+\id{Prsm01Header} &64& Anchor/entry counts, body CRC-32 and SHA-256\\
+\id{Prsm01State}  &560& Lanes, logical step, domain, flags, state digest\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Initialization emits an anchor for step zero. The ABI prefixes the three
+kind names with \id{HC_MRAIL_}. \id{K_TRACK=1} records a
+context tag and payload CRC. \id{K_ANCHOR=2} stores the complete live
+state in an anchor array and records the slot in the frame's 16-bit
+count field. \id{K_DELTA=3} carries $m\le6$ pairs
+$(i_j,d_j)$ with $0\le i_j<64$. In array order it adds $d_j$ to
+lane $i_j$, advances the logical step once, and refreshes the state
+digest. This rule also specifies repeated indices and a zero-pair delta.
+At each positive multiple of stride $a$ the writer emits a new anchor.
+On a track or delta, \id{anchor_ref} denotes the latest slot. On an
+anchor the same field holds its own frame sequence, and the slot comes
+from \id{n_deltas} \cite[lines 78--119, 129--175]{rail}.
+
+\subsection{What the chain commits}
+Within the 96-byte body, the first 16 bytes encode sequence, kind,
+count, anchor reference and payload CRC. Then come a 16-byte context
+tag, eight 16-bit index fields, and six 64-bit value fields. If $B_i$
+denotes these first 96 bytes of frame $i$, the chain rule is
+\begin{align}
+ J&=\HH(\text{\id{HC-MRAILV4-PRSM01-1}}),\qquad h_{-1}=0^{256},
+                                                        \notag\\
+ h_i&=\HH(B_i\cat J\cat h_{i-1}).                         \label{eq:link}
+\end{align}
+The inner label uses 19 ASCII bytes. Each outer hash has a 160-byte
+input, in the order $96+32+32$. The field \id{chain_sha256} at byte
+offset 96 holds $h_i$. The rail header takes this link as its new head. The shorter
+context tag is the first 16 bytes of a separate hash of a label prefix
+(up to 64 bytes), an eight-byte sequence, and a payload prefix (up to
+160 bytes). An anchor uses the state digest as its context payload
+\cite[lines 11--65, 78--98]{rail}.
+
+The PRSM01 body concatenates the rail header, every anchor state, and
+every entry. Its outer header carries body CRC-32 and SHA-256. With
+$A$ anchors and $F$ frames, its exact byte length is
+\begin{equation}
+ L(A,F)=128+560A+128F.                                  \label{eq:prsm}
+\end{equation}
+For $N$ deltas and $T$ tracks emitted by this writer,
+$A=1+\lfloor N/a\rfloor$ and $F=N+T+A$. Representable slots, adequate
+capacity and successful appends are understood. The byte layout
+supports a direct check on each recorded size. With $(N,T,a)=(1{,}024,32,16)$
+one gets $(A,F)=(65,1{,}121)$ and $L=180{,}016$ B. Saving 1,024 complete
+unframed post-update states would take 573,440 B. Both archival sizes
+grow linearly at fixed stride \cite[lines 274--307]{rail}.
+
+\subsection{The replay identity and its cost}
+Let $p(t)$ be the sequence of the latest anchor at or before $t$.
+Full replay initializes zero lanes, zero step and flags, and the rail's
+domain. It visits entries $0,\ldots,t$ and applies each delta. Bounded
+replay reads the slot from entry $t$, finds its anchor marker with a
+backward walk, copies the saved state and visits entries $p(t)+1,\ldots,t$.
+The entry points \id{hc_mrailv4_replay_full} and \id{hc_mrailv4_replay_o1}
+each refresh the state digest at the end. The reader obtains $h_t$
+directly from entry $t$.
+
+\begin{theorem}\label{th:replay}
+For a rail emitted by successful writer calls with representable lane
+sums and slots, both replay procedures return the identical 560-byte
+state at every valid $t$. Their forward step counts are $t+1$ and
+$1+t-p(t)$. If at most $\tau$ tracks occur in an anchor interval, then
+the latter count is at most $1+a+\tau$.
+\end{theorem}
+\begin{proof}
+At boot the saved state equals the full replay origin with its digest.
+Induct along the committed frames. A track preserves the state. A
+delta applies the same ordered lane additions and single step increment
+as the writer. An anchor copies that current state. Hence full replay
+at $p(t)$ and the saved anchor agree in lanes, step, flags and domain.
+Both apply the same remaining deltas. Their final hash inputs are equal
+byte for byte. The full loop counts each visited frame. The suffix loop
+counts the initial copy and each subsequent frame. Between adjacent
+anchor markers there can be up to $a$ deltas, including the one just
+before the next marker, and by hypothesis at most $\tau$ tracks. This
+gives the bound.
+\end{proof}
+
+Figure~\ref{f:rail} locates the anchor and target on the recorded trace.
+The verifier schedules one track every 32 deltas at stride 16, so
+$\tau\le1$ and the count is bounded by $\id{anchor_stride}+2$.
+Applying the two readers at all 1,121 frame indices gives identical
+state bytes at every prefix and a maximum forward count of 18.
+For fixed scheduling bounds the backward search and the forward replay
+are $O(1)$ in the total history length. On the same schedule full replay
+to a target near the end costs $\Theta(N)$ for $N$ updates. The reported forward counter
+excludes backward-search probes. An unrestricted stream of tracks
+can lengthen the gap while the logical step stays fixed. Verifying
+the full chain takes $O(F)$, as does reading the complete container at
+fixed stride and track rate.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{fig4_mrailv4_prsm01}
+\caption{The reference target is a delta at logical step 1,021.
+The saved anchor is at logical step 1,008. The lower scale gives byte
+offsets in the chain preimage, with 160 denoting its end.}
+\label{f:rail}
+\end{figure}
+
+\subsection{Integrity at a prefix}
+Verification starts with a zero link, checks each sequence against its
+array index, recomputes \eqref{eq:link}, checks the CRC of each referenced
+anchor and compares the last link with the header head. PRSM01 import
+first checks format, size, outer CRC and body digest. It then verifies
+the rail and restores the terminal state by anchor replay
+\cite[lines 178--218, 310--355]{rail}.
+
+\begin{proposition}\label{p:tamper}
+Changing one bit of the serialized body in the verifier's integrity
+experiment, with the recorded header fixed, causes rejection. A valid
+serialize--deserialize round trip preserves the state and ordered chain.
+\end{proposition}
+\begin{proof}
+For a fixed body length, the CRC difference induced by a single bit
+is the remainder of a monomial (up to bit-order convention) under the
+degree-32 CRC generator. Its constant term is one, so it cannot divide a
+monomial. Initial and final CRC constants cancel in the difference.
+Thus the changed body fails the outer comparison. On a valid stream the
+writer and reader compute each link from the same bytes and previous
+link. Induction on the frame index and Theorem~\ref{th:replay} give the
+chain and terminal state identities.
+\end{proof}
+
+The S3 verifier flips a bit in the second entry's body and records
+\id{tamper_rej=1}. This exercises rejection through the container
+interface. The verifier also calls \id{hc_mrailv4_verify_chain} on the
+intact rail. A state digest identifies state content for comparison, whereas
+the chain gives a reproducible fingerprint of ordered frame bytes.
+An independent commitment to a particular history would require its
+head from a trusted source \cite[lines 294--332]{suite}.
+
+\section{The equivalence genus and its morphisms}\label{s:morph}
+
+\subsection{Which equality crosses an interface?}
+For the full genus take the three native observations
+\eqref{eq:o1}--\eqref{eq:o3} together with the following comparison
+rule. At an interface, fix the bank or initial state, the input events,
+and the coordinates carried by its transformation. A source evaluation
+reads these coordinates from its events. A target evaluation obtains them
+by decoding or replaying the transformed representation. Each side
+thereby takes values in the same explicitly named observation space.
+An atom handle accompanies an S1 transformation. An S2 energy transition
+comes with its input samples and its energies before and after the bind.
+These are the data read by the C morphisms \cite{morph}.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{fig5_morphisms}
+\caption{The coordinate maps on the three edges. The right edge carries
+state transitions into a rail and admits readback of that projection.
+The two edges ending at S3 use different lane maps.}
+\label{f:morph}
+\end{figure}
+
+\begin{definition}\label{d:genus}
+For an interface $ij$, let $\pi_{ij}$ evaluate the source events and
+let $\rho_{ij}$ read the target result. Two realizations are
+\emph{observationally equivalent at $ij$} if their readings agree at
+every designated query or prefix. A morphism $\Phi_{ij}$ preserves that
+observation when
+\begin{equation}
+ \rho_{ij}\bigl(\Phi_{ij}(h)\bigr)=\pi_{ij}(h)           \label{eq:square}
+\end{equation}
+for every admissible event history $h$ in its domain. On a collection
+of interfaces, take equality in the product of their observation spaces.
+\end{definition}
+
+Equality in a fixed observation space is reflexive, symmetric and
+transitive. Its pullback to different representations has the same
+properties. The content of \eqref{eq:square} lies in the coordinate
+maps. For example, $s$ can change while $\Phi_{12}$ preserves the
+address. Two histories can have equal $M$ while their ordered frame
+bodies differ. The identity of their memory content then supplies no
+identity between their chain heads.
+
+\subsection{From healed addresses to Walsh content}
+Let $a$ be a routed atom with canonical bucket $b$, topic bit vector
+$u$, and unpacked trits $g$. Its image under $\Phi_{1\to2}$ is the
+binding with samples
+\begin{align}
+ r(b)&=1+(b\bmod63),&
+ x_i&=4{,}096\,W_{r(b),i},                                  \notag\\
+ y_i&=512(2u_i-1)+256(g_i+g_{i+64}+g_{i+128}),
+       &&0\le i<64.                                       \label{eq:phi12}
+\end{align}
+The first 192 trits enter this map, with one topic bit per sample.
+The token slots, logit weights, and view label still belong to S1.
+Given the address and handle, $\pi_{12}$ sums the triples
+$A(x,y)$ of \eqref{eq:atom}. The target reading $\rho_{12}$ is the
+memory content and its induced recall at the specified keys.
+
+\begin{proposition}\label{p:phi12}
+On corrected addresses and supplied atoms, $\Phi_{1\to2}$ preserves
+content under reordering, partition/merge and signed deletion. For a
+family with distinct $r(b)$ it also preserves the rounded centered atom
+values under recall at their assigned keys.
+\end{proposition}
+\begin{proof}
+Theorem~\ref{th:correct} returns $b$ for a correctable word, hence
+\eqref{eq:phi12} produces exactly the clean binding. On a reliability
+list, the same statement applies on selecting the canonical bucket
+when it is present. Theorem~\ref{th:abelian} identifies the source sum
+with the accumulated state. Distinct row indices yield orthogonal
+keys by \eqref{eq:walsh}, so Theorem~\ref{th:recall} gives the indicated
+value for every such row.
+\end{proof}
+
+The function \id{hc_morph_s1_to_s2} handles up to 48 atoms. It checks
+a three-bit hard correction and, independently, membership after four
+one-eighth-strength sign reversals at list length 16. It uses the
+canonical descriptor address to build the binding after these checks.
+The 48 fixture addresses give distinct row indices. The reported recall
+error uses a separate one-binding probe with Walsh row 3 and a value
+derived from the second atom. It adjusts sample zero before clipping
+and uses an inverse transform shifted right by six for its reference.
+The deletion check removes the first
+record and compares the matrix with a fresh build of the other 47
+\cite[lines 12--41, 53--114, 115--155]{morph}.
+
+\subsection{Energy transitions and prefix readback}
+The driver \id{hc_morph_s2_to_s3} supplies $n$ positive bindings.
+At step $s$ it takes $r_s=1+(s\bmod63)$, the corresponding character
+key, and the sample value
+$y_{s,i}=((17s+31i)\bmod512)-256$. Let
+$e_i(E)$ be the source conversion of $E_i\gg12$ to a signed 32-bit
+integer. In the recorded range these values and their differences are
+representable. With $E^-,E^+$ denoting energies just before and after
+the binding, the four lane pairs are
+\begin{equation}
+ i_d=(r_s+d)\bmod64,\qquad
+ \delta_d=e_{i_d}(E^+)-e_{i_d}(E^-)+y_{s,d},
+ \qquad 0\le d<4.                                        \label{eq:phi23}
+\end{equation}
+The input term is the raw sample $y_{s,d}$. It is distinct from a
+centered Walsh coefficient. For these pure character keys the energy
+term in \eqref{eq:phi23} is $2^{24}$ at $d=0$ and zero at the other
+three positions. This follows by shifting the squared coefficient
+$(2^{18})^2$ by twelve bits.
+
+\begin{proposition}\label{p:phi23}
+At every emitted prefix, composing the transition map
+\eqref{eq:phi23} with anchor replay recovers the accumulated lane
+projection, its step and its state digest. A serialization round trip
+also preserves the chain link. These equalities give both directions
+of $\Phi_{2\leftrightarrow3}$ on the projected rail state.
+\end{proposition}
+\begin{proof}
+Define $\pi_{23}$ by starting at zero lanes in domain 2 and adding the
+four contributions per step. At an anchor read the same state again.
+For the ordered frame observation, apply \eqref{eq:link} to the frame
+bodies generated by these events. Each successful append adds exactly
+those four pairs and advances the step by one, so induction gives the
+source projection after every update. Theorem~\ref{th:replay} identifies
+this projection with the target readback $\rho_{23}$, and
+Proposition~\ref{p:tamper} gives the serialization identity.
+\end{proof}
+
+At frame 400 of the 512-step driver the relevant anchor is frame 391.
+The 10 counted steps give the state after 377 binds. Full replay counts
+401. Comparing at that interior target checks a nonempty suffix.
+Restoring and comparing the live state checks the terminal prefix
+separately. There are 33 anchors and 545 frames, making 88,368 B by
+\eqref{eq:prsm} \cite[lines 159--208, 217--250]{morph}.
+
+\subsection{From a routed atom directly to a rail}
+For $\Phi_{1\to3}$ let $b$ be the LUT result after two sign flips of the
+descriptor word. Compute $y$ from \eqref{eq:phi12}. The driver appends
+a track labeled \id{S1_GOLAY_ROUTE} with the four bytes of the atom
+hash. It then appends the four pairs
+\begin{equation}
+ \bigl((b+d_j)\bmod64,\ y_j\bigr)_{j=0}^{3},
+ \qquad (d_0,d_1,d_2,d_3)=(0,17,31,47).                 \label{eq:phi13}
+\end{equation}
+The atom hash enters the context and checksum. The lane values enter
+the state. In parallel the driver binds the same $(x,y)$ to an S2
+memory \cite[lines 256--338]{morph}.
+
+For the atom in Table~\ref{t:query}, $b=272$ gives Walsh row 21.
+The first four components of its atom value are $(-512,-256,-256,-768)$.
+The direct edge adds these integers at lanes $(16,33,47,63)$.
+The parallel memory binds the centered transform of all 64 value
+components to row 21. The track carries the stored atom hash
+\id{F62153D7}. With the bank and handle fixed, these values identify
+the routed input, the matrix row receiving its value, and the four
+increments reaching the rail.
+
+\begin{theorem}[Preservation across the genus]\label{th:genus}
+The three C transformations satisfy \eqref{eq:square} for their stated
+observations on the admissible domains. For the direct edge these are
+the corrected address, parallel Walsh content, and the rail state and
+ordered link defined by the track and \eqref{eq:phi13}.
+\end{theorem}
+\begin{proof}
+Propositions~\ref{p:phi12} and~\ref{p:phi23} prove the first two
+edges. For the direct edge Theorem~\ref{th:correct} removes both flips,
+so every addressed pair and every lane index agrees with the clean
+reference. The track preserves lanes and advances the chain. The delta
+adds exactly \eqref{eq:phi13}. Inducting on tracks, deltas and emitted
+anchors yields identical state and identical bytes for each chain
+preimage in the clean and corrected runs. Theorem~\ref{th:replay}
+permits either replay origin for the target reading. The simultaneous
+Walsh accumulation has the signed-sum identity of
+Theorem~\ref{th:abelian}. Componentwise equality gives the product
+observation in Definition~\ref{d:genus}.
+\end{proof}
+
+The two arrivals at S3 have different semantics. For example, at
+$b=13$ the direct edge addresses lanes $13,30,44,60$. An energy
+transition at the corresponding Walsh row 14 addresses lanes
+$14,15,16,17$. The topology in Figure~\ref{f:morph} specifies three
+preservation statements. An atom's 4,096-token logit vector carries
+additional information. Changing the token slots can change $\Delta_{\Q8}$
+while leaving the topic bits,
+trits, stored atom hash and bucket fixed. The native observation
+\eqref{eq:o1} retains this information. Similarly, changing samples
+beyond the first four can change a Walsh value and its matrix while
+leaving the coordinate rule \eqref{eq:phi23} fixed for a given key.
+These examples identify the information boundaries of the equivalence.
+
+In the 64-query run, \id{hc_morph_s1_to_s3} checks hard addresses,
+forward/reverse memory and deletion of the last memory record. The rail
+retains all 64 query events. Its midpoint comparison is at frame 66,
+the anchor after 32 updates. The other replay fixtures exercise
+interior deltas. For this direct schedule one track accompanies each
+delta, giving a forward bound $1+2a$ between anchor markers. With five
+anchors and 133 entries the container occupies 19,952 B
+\cite[lines 281--305, 317--351]{morph}.
+
+\clearpage
+\section{Verification ledger}\label{s:ledger}
+
+\subsection{Functional receipts}
+Table~\ref{t:receipts} transcribes the supplied \id{x86_64 Linux}
+execution. Each elapsed time is one monotonic-clock difference. The
+S1 interval includes table construction, segment checks, exhaustive
+decoding and routed queries. The S2 interval includes building the
+comparison memories and recalling 63 records. The S3 interval includes
+rail construction, chain checking, both replays, serialization and the
+integrity experiment. Each morphism times its own driver
+\cite[lines 12--16]{common}\cite[lines 109--175, 178--269, 271--365]{suite}.
+
+\begin{table}[htbp]
+\caption{Species and morphism receipts. Times are nanoseconds for the
+whole named run. Byte and error counters follow the verifier fields.}
+\label{t:receipts}\centering\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}l@{\hspace{9pt}}p{.65\linewidth}@{\hspace{8pt}}r@{}}
+\toprule
+Run & Reported fields & Time (ns)\\
+\midrule
+S1 & \id{atoms=1024}, \id{seg_bytes=188512} B,\newline
+     \id{seg_tamper_rej=1}, \id{golay_w3=2325/2325},\newline
+     \id{lut_w3=2325/2325}, \id{hard_w3=128/128}\newline
+     (\id{avg_eval=1}), \id{softlist64_w4=128/128}\newline
+     (\id{avg_eval=16}) & 11,283,322\\
+\addlinespace[3pt]
+S2 & \id{recs=256}, \id{unlearn=32}, \id{abelian_diff=0},\newline
+     \ferr{}, \id{orth63_recall_err=0} & 104,800,905\\
+\addlinespace[3pt]
+S3 & \id{steps=1024}, \id{entries=1121}, \id{anchors=65},\newline
+     \id{prsm01=180016} B, \id{full_steps=1117},\newline
+     \id{o1_steps=14}, \id{replay_diff=0}, \id{tamper_rej=1} & 10,171,118\\
+\midrule
+$\Phi_{1\to2}$ & \id{atoms=48}, \id{golay_w3=48/48}, \id{softlist=48/48},\newline
+     \id{abelian_diff=0}, \ferr{}, \id{recall_err=0} & 20,303,724\\
+\addlinespace[3pt]
+$\Phi_{2\leftrightarrow3}$ & \id{steps=512}, \id{anchors=33}, \id{o1_steps=10/401},\newline
+     \id{replay_diff=0}, \id{tamper_rej=1}, \id{live_diff=0},\newline
+     \id{prsm01=88368} B & 52,773,132\\
+\addlinespace[3pt]
+$\Phi_{1\to3}$ & \id{queries=64}, \id{golay_mism=0}, \id{abelian_diff=0},\newline
+     \ferr{}, \id{replay_diff=0}, \id{tamper_rej=1},\newline
+     \id{prsm01=19952} B & 18,789,355\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Within the S3 interval the full replay took 4,819 ns, and the bounded
+replay at the same target took 1,653 ns. Those intervals include the
+final state hash on both paths. The ratio of counted forward steps and
+the ratio of elapsed times answer different questions. One-bit checks
+in the morphisms use the same intact outer header as the species check.
+Their positive rejection flags report the outcome of deserialization.
+
+\subsection{Binary gates}
+On \mbox{\id{x86_64 Linux}}, verification builds use general-register
+integer compilation. The C language, optimization, instruction-set and
+warning options include
+\begin{center}\small
+\id{-std=c11 -O3 -mno-sse -mno-avx -Wall -Wextra -Werror}.
+\end{center}
+Disassembly and undefined-symbol inspection give the following
+binary-gate readings for the shared object and the linked verifier.
+\begin{center}\small
+\begin{tabular}{@{}l@{}}
+\id{libhypercodec_qvec.so: HW_FP=0 BLAS=0}\\
+\id{tests/verify_hypercodec_qvec: HW_FP=0 BLAS=0}
+\end{tabular}
+\end{center}
+Here \id{HW_FP} counts matching floating-point instruction mnemonics
+in the code of each named ELF image. \id{BLAS} counts matching external
+numerical-library symbols in its undefined-symbol table. The wide
+accumulator in \eqref{eq:recall} uses integer division.
+
+\clearpage
+\subsection{Instruction counts for the Golay route}
+The 0-MUL gate checks a different property of the binary. Disassembling
+the four Golay entry points with \id{objdump -d} and counting integer
+multiply instructions gives the following readings.
+\begin{center}\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Symbol & Operation & Multiply instructions\\
+\midrule
+\id{hc_golay24_encode_0mul} & Encode & 0\\
+\id{hc_golay24_decode_hard_0mul} & Algebraic correction & 0\\
+\id{hc_golay24_decode_lut_0mul} & Syndrome lookup & 0\\
+\id{hc_golay24_softlist64} & Reliability ranking & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+The last count includes the compiled helper reached by the public
+soft-list entry point. Shifts, masks, XOR, additions and table addressing
+implement the row selection and nibble scores in Section~\ref{s:golay}.
+The fixed-point scoring and binding kernels retain their scalar integer
+products. A workload that executes those kernels therefore exercises
+different arithmetic from a workload confined to address decoding.
+
+\subsection{Interpreting the comparisons}
+The receipts report three kinds of distance. Golay correction counts
+bit positions before a discrete address decision. Orthogonal recall
+measures the largest absolute integer error after the specified Q12
+rounding. Replay compares all bytes of the state at a common frame
+index. Their zero values refer to different equalities. A fourth,
+independent observation records history. A track can preserve every
+replayed lane while changing the bytes fed
+to the next chain link. This is the operational reason to keep both
+state and prefix in \eqref{eq:o3}.
+
+\begin{thebibliography}{ABI}
+\bibitem[ABI]{abi} D.~T. Foss, \emph{Hypercodec-QVec binary ABI},
+  \id{include/hypercodec_qvec_abi.h}. Record layouts, dimensions, static
+  assertions and population counts.
+\bibitem[API]{api} D.~T. Foss, \emph{Hypercodec-QVec public interface},
+  \id{include/hypercodec_qvec.h}. State types, entry points and report fields.
+\bibitem[C]{common} D.~T. Foss, \emph{Common integer primitives},
+  \id{src/common.c}. Clock, CRC-32, SHA-256, Walsh transforms and trit packing.
+\bibitem[G]{golay} D.~T. Foss, \emph{CAUSWT8 and extended Golay routing},
+  \id{src/causwt8_golay24.c}. Code masks, decoders, CSR, segment format
+  and routed evaluation.
+\bibitem[M]{morph} D.~T. Foss, \emph{Executable transformation morphisms},
+  \id{src/morphisms.c}. Atom bindings, energy transition map and direct rail map.
+\bibitem[R]{rail} D.~T. Foss, \emph{MRAILv4 and the PRSM01 container},
+  \id{src/mrailv4_prsm01.c}. Frame writer, chain reader, replay and serialization.
+\bibitem[V]{suite} D.~T. Foss, \emph{Hypercodec-QVec verification suite},
+  \id{tests/verify_hypercodec_qvec.c}. Deterministic fixtures, assertions,
+  comparison domains and receipt formatting.
+\bibitem[W]{walsh} D.~T. Foss, \emph{Integer Walsh-Kerr memory},
+  \id{src/walsh_kerr_q40_24.c}. Binding, deletion, merge, content digest and recall.
+\end{thebibliography}
+\end{document}

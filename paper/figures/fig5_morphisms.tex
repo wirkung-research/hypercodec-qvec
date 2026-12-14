@@ -1,0 +1,24 @@
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \hd{5.82}{The three morphisms}
+  \draw[main] (0,5.50) -- (14.62,5.50);
+  \tikzset{port/.style={draw=bluep,line width=.65pt,fill=bluep!4,
+                         align=center,inner xsep=9pt,inner ysep=5pt}}
+  \node[port] (s1) at (2.12,4.34) {S1\quad Golay route\\[-1pt]bucket $b$, atom $a$};
+  \node[port] (s2) at (12.50,4.34) {S2\quad Walsh memory\\[-1pt]matrix $M$, energies $E$};
+  \node[port] (s3) at (7.31,.86) {S3\quad Prefix state\\[-1pt]lanes, step, chain link};
+  \draw[main,arr] (s1.east) -- (s2.west);
+  \node[anchor=south] at (7.31,4.48) {$\Phi_{1\to2}$};
+  \node[anchor=north,micro,text=muted] at (7.31,4.18) {Walsh row and atom value};
+  \draw[pulse,arr] (s1.south east) -- (s3.north west);
+  \draw[main,arr] (s2.south west) -- (s3.north east);
+  \node[anchor=east,text=rust] at (3.86,2.54) {$\Phi_{1\to3}$};
+  \node[anchor=east,micro,text=muted] at (3.86,2.03) {atom tag, four value lanes};
+  \node[anchor=west,text=bluep] at (10.72,2.54) {$\Phi_{2\leftrightarrow3}$};
+  \node[anchor=west,micro,text=muted] at (10.72,2.03) {four energy/value changes};
+  \draw[aux,arr] (s3.east) -- (10.34,.86);
+  \node[anchor=west,micro,align=left] at (10.48,.86)
+    {serialize and restore\\the projected state};
+\end{tikzpicture}
+\end{document}

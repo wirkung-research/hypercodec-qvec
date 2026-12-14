@@ -1,0 +1,35 @@
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \hd{4.83}{Three structural obstructions}
+  \draw[main] (0,4.52) -- (14.62,4.52);
+  \tikzset{head/.style={anchor=west,font=\footnotesize\sffamily\bfseries,text=muted},
+           leftcol/.style={anchor=west,font=\normalsize},
+           val/.style={anchor=west,font=\normalsize,text=bluep}}
+  \node[head] at (.03,4.12) {OPERATION};
+  \node[head] at (3.20,4.12) {OBSTRUCTION};
+  \node[head] at (9.22,4.12) {EXECUTABLE WITNESS};
+  \foreach \y in {3.85,2.60,1.35,.10}
+    \draw[silv,line width=.4pt] (0,\y) -- (14.62,\y);
+  \node[leftcol] at (.03,3.27) {Accumulate};
+  \node[leftcol] at (3.20,3.48) {A small update is rounded away};
+  \node[anchor=west,text=muted] at (3.20,3.00) {$\operatorname{fl}(2^{55}+1)=2^{55}$};
+  \draw[pulse,arr] (8.55,3.24) -- (9.03,3.24);
+  \node[val] at (9.22,3.48) {Signed outer products};
+  \node[anchor=west] at (9.22,3.00) {$M+kv^{\mathsf T}-kv^{\mathsf T}=M$};
+  \node[leftcol] at (.03,2.02) {Select atoms};
+  \node[leftcol] at (3.20,2.23) {Dense record traversal};
+  \node[anchor=west,text=muted] at (3.20,1.75) {$N$ records, $160$ bytes each};
+  \draw[pulse,arr] (8.55,1.99) -- (9.03,1.99);
+  \node[val] at (9.22,2.23) {Decode a bucket or a list};
+  \node[anchor=west] at (9.22,1.75) {1 or 16 evaluations per query$^{*}$};
+  \node[leftcol] at (.03,.77) {Recover a prefix};
+  \node[leftcol] at (3.20,.98) {Scan from frame zero};
+  \node[anchor=west,text=muted] at (3.20,.50) {1,117 frames to target$^{*}$};
+  \draw[pulse,arr] (8.55,.74) -- (9.03,.74);
+  \node[val] at (9.22,.98) {Copy an anchor, apply its suffix};
+  \node[anchor=west] at (9.22,.50) {14 counted steps to target$^{*}$};
+  \node[anchor=west,micro,text=muted] at (.03,-.20)
+    {$^{*}$Recorded fixtures with 1,024 atoms or 1,024 delta steps.};
+\end{tikzpicture}
+\end{document}

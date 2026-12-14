@@ -1,0 +1,36 @@
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \hd{5.12}{An addressed Walsh row}
+  \draw[main] (0,4.80) -- (14.62,4.80);
+  \node[anchor=west,text=muted,font=\small] at (0,4.20) {Key in sample coordinates};
+  \node[anchor=west] at (0,3.68) {$x_i=4096\,(-1)^{\langle r,i\rangle}$};
+  \draw[main,arr] (.20,3.29) -- (.20,2.45);
+  \node[anchor=west,micro,text=muted] at (.42,2.87) {six butterfly stages, clear DC};
+  \node[anchor=west,text=bluep] at (0,2.07) {$k=2^{18}e_r,\quad 1\le r\le63$};
+  \node[anchor=west] at (0,1.49) {$v=P W_{64}\,\mathrm{clip}(y)$};
+  \draw[pulse,arr] (3.76,2.11) -- (4.72,2.11);
+  \begin{scope}[shift={(4.98,1.02)}]
+    \fill[bluep!4] (0,0) rectangle (3.20,3.20);
+    \fill[silv!45] (0,0) rectangle (.40,3.20);
+    \fill[silv!45] (0,2.80) rectangle (3.20,3.20);
+    \fill[rust!25] (.40,.80) rectangle (3.20,1.20);
+    \draw[step=.40cm,silv,line width=.3pt] (0,0) grid (3.20,3.20);
+    \draw[main] (0,0) rectangle (3.20,3.20);
+    \draw[pulse,line width=.9pt] (.40,.80) rectangle (3.20,1.20);
+    \node[anchor=south,micro] at (1.60,3.27) {value modes $j$};
+    \node[micro,anchor=east,text=rust] at (-.07,1.00) {$r$};
+    \node[micro,anchor=north,text=muted] at (1.60,-.11) {schematic of $64\times64$ cells};
+  \end{scope}
+  \draw[pulse,arr] (8.35,2.08) -- (9.16,2.08);
+  \node[anchor=west,text=muted,font=\small] at (9.35,4.20) {Recall at the same key};
+  \node[anchor=west] at (9.35,3.63) {$M_{rj}\gets M_{rj}+2^{18}v_j$};
+  \node[anchor=west] at (9.35,2.83) {$\displaystyle\frac{k^{\mathsf T} M}{k^{\mathsf T}k}
+      =\frac{M_{r,:}}{2^{18}}$};
+  \node[anchor=west,text=bluep] at (9.35,1.95) {Read the addressed row};
+  \node[anchor=west] at (9.35,1.38) {Inverse Walsh, round to Q12};
+  \draw[silv,line width=.4pt] (0,.45) -- (14.62,.45);
+  \node[anchor=west,micro,text=muted] at (0,.13)
+    {Shaded margins mark the DC row and column. The highlighted row receives one binding.};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software or monograph, please cite it using the metadata below."
+title: "Hypercodec-QVec: Zero-Multiplier Golay Routing, Abelian Walsh-Kerr Memory, and Prefix-Riding State Monorails"
+authors:
+  - family-names: "Foss"
+    given-names: "David Tom"
+    affiliation: "Wirkung Inc."
+    email: "david@wirku.ng"
+repository-code: "https://github.com/wirkung-research/hypercodec-qvec"
+url: "https://wirku.ng"
+license: "PolyForm-Noncommercial-1.0.0"
+date-released: "2026-12-14"
+keywords:
+  - zero-multiplier-golay
+  - causwt8
+  - softlist64
+  - walsh-hadamard-kerr
+  - q40-24-abelian-memory
+  - mrailv4-prsm01
+  - zero-float
