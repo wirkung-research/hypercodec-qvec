@@ -10,7 +10,9 @@ license_link: LICENSE
 **Affiliation:** Wirkung Inc. (`wirku.ng`)  
 **Contact / Commercial Licensing:** `david@wirku.ng`  
 **License:** `PolyForm-Noncommercial-1.0.0` (see [`LICENSE`](LICENSE))  
-**Monograph:** [`paper/Hypercodec-QVec.pdf`](paper/Hypercodec-QVec.pdf) (15 pages, 5 standalone TikZ vector figures)
+**Monograph:** [`paper/Hypercodec-QVec.pdf`](paper/Hypercodec-QVec.pdf) (15 pages, 5 standalone TikZ vector figures)  
+**Zenodo Preprint DOI (CERN):** [`10.5281/zenodo.25182483`](https://doi.org/10.5281/zenodo.25182483)  
+**Zenodo Archive DOI (CERN):** [`10.5281/zenodo.25182485`](https://doi.org/10.5281/zenodo.25182485)
 
 `hypercodec-qvec` provides a standalone C11 Zero-FP (`HW_FP === 0`, `BLAS === 0`) library uniting three algebraic species and their verified transformation morphisms: a `0-MUL` Extended Binary Golay `[24,12,8]` + `SoftList64` router over `CAUSWT` (`24 B`) / `CASEG2` (`64 B`) 8-view causal weight atoms (`CAUSWT8_Golay24`), an `O(1)` 64-mode integer Fast Walsh-Hadamard / Kerr associative memory with `Q40.24` DC-centered outer-product abelian updates (`WalshKerr64_Q40_24`), and a prefix-riding SHA-256 chained state monorail with `O(1)` anchor+delta replay (`MRAILv4_PRSM01`).
 

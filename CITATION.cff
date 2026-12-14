@@ -18,3 +18,5 @@ keywords:
   - q40-24-abelian-memory
   - mrailv4-prsm01
   - zero-float
+version: "1.0.0"
+doi: "10.5281/zenodo.25182485"

@@ -1,0 +1,46 @@
+{
+  "title": "hypercodec-qvec (v1.0.0 Clean-Room Archive): Zero-Float C11 0-MUL Golay24/CAUSWT8 Router, 64-Mode Walsh-Kerr Q40.24 Abelian Memory, and MRAILv4/PRSM01 State Monorail",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "publication_date": "2026-12-14",
+  "access_right": "open",
+  "license": "polyform-noncommercial-1.0.0",
+  "creators": [
+    {
+      "name": "Foss, David Tom",
+      "affiliation": "Wirkung Inc.",
+      "orcid": "0009-0004-0289-7154"
+    }
+  ],
+  "description": "Standalone zero-float C11 library (HW_FP=0, BLAS=0) unifying three integer coding and memory species: Species S1 (CAUSWT8/CASEG2 8-view weight containers with disassembly-verified 0-MUL extended binary [24,12,8] Golay routing correcting all 2,325 error patterns of weight at most 3 and SoftList64 decoding 128/128 weight-4 trials), Species S2 (33,344-byte 64-mode Walsh-Kerr Q40.24 DC-centered abelian memory with order-invariant commutativity abelian_diff=0, exact surgical subtraction unlearning forget_err=0, and zero-error orthogonal 63-row recall), and Species S3 (MRAILv4/PRSM01 prefix-riding anchor/delta monorail replaying a 1,024-update trace in 14 steps vs 1,117 with replay_diff=0 and tamper rejection). Companion monograph preprint DOI: https://doi.org/10.5281/zenodo.25182483. GitHub: https://github.com/wirkung-research/hypercodec-qvec | Hugging Face: https://huggingface.co/wirkung/hypercodec-qvec. License: PolyForm Noncommercial License 1.0.0 (polyform-noncommercial-1.0.0). Commercial licensing: david@wirku.ng.",
+  "keywords": [
+    "zero-multiplier Golay code",
+    "CAUSWT8",
+    "Walsh-Kerr memory",
+    "Q40.24 abelian unlearning",
+    "MRAILv4 state monorail",
+    "PRSM01",
+    "zero-float C11",
+    "Wirkung Inc."
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25182483",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/wirkung-research/hypercodec-qvec/tree/v1.0.0",
+      "relation": "isIdenticalTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://huggingface.co/wirkung/hypercodec-qvec",
+      "relation": "isIdenticalTo",
+      "resource_type": "software",
+      "scheme": "url"
+    }
+  ]
+}
